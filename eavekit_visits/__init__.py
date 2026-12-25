@@ -14,8 +14,9 @@ log = logging.getLogger("eavekit.visits")
 class Visits(Plugin):
     name = "visits"
     title = "访问统计"
+    tags = ("网站", "统计")
     protocol = "0.1"
-    version = "0.1.6"
+    version = "0.1.7"
     project = "eavekit/eavekit-plugin-visits"
     metadata = store.meta
     migrations = (Migration("keep_out_of_backups", store.keep_out_of_backups, new_site=True),)
