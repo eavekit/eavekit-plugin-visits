@@ -113,4 +113,4 @@ def look(db, day: str, days: int, top: int = 30) -> dict:
         return [{"name": r.name, "number": int(r.n)} for r in rows]
 
     days = [{"day": d, "views": got.get((d, "all"), 0), "people": got.get((d, "people"), 0), "bots": got.get((d, "bot"), 0)} for d in every]
-    return {"days": days, "pages": most("page"), "sources": most("from")}
+    return {"days": days, "since": db.scalar(select(func.min(count.c.day))) or "", "pages": most("page"), "sources": most("from")}

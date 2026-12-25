@@ -40,6 +40,11 @@ def run(kit, site, tmp_path):
     return go
 
 
+def test_since(run, kit, site):
+    assert run()["since"] == ""
+    assert run(line(at="20/Dec/2026:10:00:00 +0800") + line())["since"] == "2026-12-20"  # 不管这次看几天
+
+
 def test_what_counts():
     got = reader.tally(iter([
         line("/post/a/?utm=1"), line("/post/a/index.html"), line("/%E5%85%B3%E4%BA%8E/", status=304),
