@@ -1,5 +1,6 @@
 import gzip
 import os
+from types import SimpleNamespace
 
 import pytest
 from conftest import PG
@@ -78,6 +79,16 @@ def test_marks_need_the_value_of_the_day(run, site):
     run(line() + line(at="24/Dec/2026:10:00:00 +0800"))
     with site.session() as db:
         assert len(set(db.scalars(select(store.salt.c.value)))) == len(set(db.scalars(select(store.seen.c.tag)))) == 2
+
+
+def test_site_key_is_mixed_in(run, site, kit, monkeypatch):
+    """光拿到数据库，用里面的随机值也算不出标记。"""
+    vault = SimpleNamespace(tag=lambda use, text: service.plain(f"站点的密钥 {use} {text}"))
+    monkeypatch.setattr(kit.plugins[0].kit, "service", lambda name: vault if name == "vault" else None)
+    run(line())
+    with site.session() as db:
+        value, tag = db.scalar(select(store.salt.c.value)), db.scalar(select(store.seen.c.tag))
+    assert tag != service.plain(f"{value} 1.1.1.1 {AGENT}") and tag == vault.tag("visits", f"{value} 1.1.1.1 {AGENT}")
 
 
 @pytest.mark.skipif(not PG, reason="只有 PostgreSQL 有这种表")

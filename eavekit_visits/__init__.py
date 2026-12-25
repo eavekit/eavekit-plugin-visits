@@ -15,7 +15,7 @@ class Visits(Plugin):
     name = "visits"
     title = "访问统计"
     protocol = "0.1"
-    version = "0.1.2"
+    version = "0.1.3"
     metadata = store.meta
     migrations = (Migration("keep_out_of_backups", store.keep_out_of_backups, new_site=True),)
     permissions = (Permission("visits:read", "看每天多少人来、看了什么", "访问统计"),)
@@ -39,9 +39,12 @@ class Visits(Plugin):
             return
         mine = {s.strip().split("//")[-1].split("/")[0].split(":")[0].removeprefix("www.") for s in host.setting("visits_sites").replace("，", ",").split(",")} - {""}
 
+        vault = self.kit.service("vault")
+        mix = (lambda text: vault.tag("visits", text)) if vault else service.plain  # 站点的密钥不在数据库里，光拿到库也试不出是谁
+
         try:
             for _ in range(10):
-                more = service.follow(db, Path(path), host.setting("visits_hours"), mine)
+                more = service.follow(db, Path(path), host.setting("visits_hours"), mine, mix)
                 db.commit()
                 if not more:
                     break

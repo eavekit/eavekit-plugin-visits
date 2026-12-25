@@ -2,6 +2,7 @@
 
 import hashlib
 import secrets
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -32,14 +33,18 @@ def _add(db, day: str, kind: str, name: str, number: int) -> None:
     db.execute(put.on_conflict_do_update(index_elements=["day", "kind", "name"], set_={"number": count.c.number + put.excluded.number}))
 
 
-def day_salt(db, day: str) -> bytes:
+def day_salt(db, day: str) -> str:
     """这一天的随机值，第一次用到时生成。"""
     db.execute(_insert(db)(salt).values(day=day, value=secrets.token_hex(32)).on_conflict_do_nothing())
-    return bytes.fromhex(db.scalar(select(salt.c.value).where(salt.c.day == day)))
+    return db.scalar(select(salt.c.value).where(salt.c.day == day))
 
 
-def save(db, got: reader.Tally) -> None:
-    """把数出来的加进去。"""
+def plain(text: str) -> str:
+    return hashlib.blake2b(text.encode(), digest_size=16).hexdigest()
+
+
+def save(db, got: reader.Tally, mix: Callable[[str], str] = plain) -> None:
+    """把数出来的加进去。mix 把当天的随机值和“谁”搅成标记。"""
     known: dict[tuple[str, str], set[str]] = {}
     for (day, kind, name), number in sorted(got.numbers.items(), key=lambda n: (n[0][:2], -n[1])):
         if kind in MOST:
@@ -51,13 +56,13 @@ def save(db, got: reader.Tally) -> None:
         _add(db, day, kind, name, number)
     for day in {d for d, _ in got.people}:
         new, key = 0, day_salt(db, day)
-        for who in sorted(hashlib.blake2b(w.encode(), key=key, digest_size=16).hexdigest() for d, w in got.people if d == day):
+        for who in sorted(mix(f"{key} {w}") for d, w in got.people if d == day):
             new += len(db.execute(_insert(db)(seen).values(day=day, tag=who).on_conflict_do_nothing().returning(seen.c.tag)).all())
         if new:
             _add(db, day, "people", "", new)
 
 
-def follow(db, path: Path, hours: int, mine: set[str]) -> bool:
+def follow(db, path: Path, hours: int, mine: set[str], mix: Callable[[str], str] = plain) -> bool:
     """接着上次读一批。返回还有没有没读完的。读到哪和数出来的一起提交，中途断了也不会数两遍。"""
     row, now = db.execute(select(mark).where(mark.c.path == str(path))).first(), reader.name(path)
     where, place, moved = path, 0, False
@@ -67,7 +72,7 @@ def follow(db, path: Path, hours: int, mine: set[str]) -> bool:
         where, place, moved = old, row.place, True  # 换了新日志，旧的先读完
     lines, end = reader.read(where, place, BATCH)
     if lines:
-        save(db, reader.tally(iter(lines), hours, mine))
+        save(db, reader.tally(iter(lines), hours, mine), mix)
     if moved and end == place:  # 旧的读完了，下一批从新的开头读
         file, end, more = now, 0, True
     else:
