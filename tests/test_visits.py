@@ -2,6 +2,7 @@ import gzip
 import os
 
 import pytest
+from eavekit import Refuse
 from sqlalchemy import select
 
 from eavekit_visits import reader, service, store
@@ -114,7 +115,7 @@ def test_many_batches(run, monkeypatch):
 
 
 def test_too_many_sources(run, monkeypatch):
-    monkeypatch.setattr(service, "SOURCES", 3)
+    monkeypatch.setitem(service.MOST, "from", 3)
     run("".join(line(source=f"https://s{i}.net/") for i in range(9)))
     assert len(run(line(source="https://t.net/") + line(source="https://s0.net/"))["sources"]) == 3
 
@@ -140,3 +141,31 @@ def test_page(client):
     assert got["on"] is False and len(got["days"]) == 7
     assert client.get("/visits?days=0").status_code == 422
     assert client.get("/visits", headers={"x-can": ""}).status_code in (401, 403)
+
+
+def test_same_page_written_differently():
+    got = reader.tally(iter([line(p) for p in ("/a/", "//a/", "/./a/", "/b/../a//", "/a/index.html", "/a/%00")]), 8, set())
+    assert {n: v for (_, kind, n), v in got.numbers.items() if kind == "page"} == {"/a/": 6}
+    assert [reader.page(p) for p in ("/", "//", "/../", "/x.html", "/x.html/")] == ["/", "/", "/", "/x.html", "/x.html/"]
+
+
+def test_made_up_pages_do_not_fill_the_table(run, monkeypatch):
+    monkeypatch.setitem(service.MOST, "page", 3)
+    run(line("/") + line("/a/"))
+    got = run("".join(line(f"/{n}/") for n in range(20)) + line("/"))
+    assert len(got["pages"]) == 3 and got["days"][0]["views"] == 23
+    assert {p["name"]: p["number"] for p in got["pages"]}["/"] == 2
+
+
+def test_numbers_have_limits(kit, run, site):
+    """太大的数设置页不收，已经存着的当没填，页面和定时任务都照常。"""
+    for key, bad in (("visits_hours", 10**9), ("visits_hours", -13), ("visits_days", 0), ("visits_days", 10**9)):
+        with pytest.raises(Refuse):
+            kit.clean_setting(key, bad)
+    site.stored |= {"visits_hours": 10**9, "visits_days": 10**9}
+    run(line())
+    for hours, days in ((-12, 1), (14, 3650)):
+        site.stored |= {"visits_hours": hours, "visits_days": days}
+        with site.session() as db:
+            kit.plugins[0].sweep(db)
+        run(line())

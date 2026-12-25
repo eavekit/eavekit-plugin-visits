@@ -1,5 +1,6 @@
 """认日志：一行里有没有人在看网页。不碰数据库。"""
 
+import posixpath
 import re
 from collections import Counter
 from collections.abc import Iterator
@@ -32,9 +33,13 @@ def when(text: str) -> datetime:
 
 def page(target: str) -> str:
     """网页的地址，去掉问号后面的。图片、样式这些不是网页，返回空。"""
-    path = unquote(target.split("?")[0].split("#")[0], errors="replace")
+    path = unquote(target.split("?")[0].split("#")[0], errors="replace").replace("\0", "")
     path = path.removesuffix("index.html")
-    return path[:300] if path.startswith("/") and path.endswith(("/", ".html")) else ""
+    if not path.startswith("/") or not path.endswith(("/", ".html")):
+        return ""
+    # //a/./b/ 和 /a/b/ 打开的是同一页，合成一种写法
+    clean = "/" + posixpath.normpath(path).lstrip("/")
+    return (clean + "/" if path.endswith("/") and clean != "/" else clean)[:300]
 
 
 def tally(lines: Iterator[str], hours: int, mine: set[str]) -> Tally:

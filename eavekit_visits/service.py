@@ -11,7 +11,7 @@ from . import reader
 from .store import count, mark, seen
 
 BATCH = 4_000_000  # 一次最多读这么多字节，约两万行
-SOURCES = 200  # 一天最多记这么多个来源，有人乱填来源也撑不大
+MOST = {"from": 200, "page": 1000}  # 一天最多记这么多个来源和页面，有人乱填也撑不大。多出来的只算进总次数
 
 
 def today(hours: int) -> str:
@@ -33,14 +33,14 @@ def _add(db, day: str, kind: str, name: str, number: int) -> None:
 
 def save(db, got: reader.Tally, tag: Callable[[str, str], str]) -> None:
     """把数出来的加进去。tag(日期, 谁) 做成当天的指纹。"""
-    known: dict[str, set[str]] = {}
+    known: dict[tuple[str, str], set[str]] = {}
     for (day, kind, name), number in sorted(got.numbers.items(), key=lambda n: (n[0][:2], -n[1])):
-        if kind == "from":
-            if day not in known:
-                known[day] = set(db.scalars(select(count.c.name).where(count.c.day == day, count.c.kind == "from")))
-            if name not in known[day] and len(known[day]) >= SOURCES:
+        if kind in MOST:
+            if (day, kind) not in known:
+                known[day, kind] = set(db.scalars(select(count.c.name).where(count.c.day == day, count.c.kind == kind)))
+            if name not in known[day, kind] and len(known[day, kind]) >= MOST[kind]:
                 continue
-            known[day].add(name)
+            known[day, kind].add(name)
         _add(db, day, kind, name, number)
     for day in {d for d, _ in got.people}:
         new = 0

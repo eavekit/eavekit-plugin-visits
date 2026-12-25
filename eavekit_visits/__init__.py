@@ -17,14 +17,14 @@ class Visits(Plugin):
     name = "visits"
     title = "访问统计"
     protocol = "0.1"
-    version = "0.1.0"
+    version = "0.1.1"
     metadata = store.meta
     permissions = (Permission("visits:read", "看每天多少人来、看了什么", "访问统计"),)
     settings = (
         Setting("visits_log", "日志文件", "", "网站的访问日志，nginx 的 combined 写法。空着就不读"),
         Setting("visits_sites", "自己的网址", "", "几个用逗号隔开。从这些网址点过来的不算来源"),
-        Setting("visits_hours", "时区", 8, "比世界时早几小时，按它分每一天"),
-        Setting("visits_days", "留几天的数", 400),
+        Setting("visits_hours", "时区", 8, "比世界时早几小时，按它分每一天", unit="小时", least=-12, most=14),
+        Setting("visits_days", "留几天的数", 400, unit="天", least=1, most=3650),
     )
     tasks = (Task("读访问日志", "follow", 5), Task("清理旧的统计", "sweep", 720))
     slots = {"monitor.checks": "checks"}
