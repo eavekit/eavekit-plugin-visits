@@ -1,3 +1,5 @@
+<img src="docs/banner.svg" width="100%" alt="访问统计：来过多少人，心里有数">
+
 # 访问统计
 
 ## 做什么
