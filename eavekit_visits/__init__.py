@@ -16,7 +16,7 @@ class Visits(Plugin):
     title = "访问统计"
     tags = ("网站", "统计")
     protocol = "0.1"
-    version = "0.1.8"
+    version = "0.1.9"
     project = "eavekit/eavekit-plugin-visits"
     metadata = store.meta
     migrations = (Migration("keep_out_of_backups", store.keep_out_of_backups, new_site=True),)

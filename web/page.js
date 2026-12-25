@@ -1,6 +1,5 @@
 // 现成的访问统计页，在后台安装时由插件管理加载。站点也可以不用它，照 index.js 自己写
 import { h, reactive } from 'vue'
-import { definePlugin } from 'eavekit-web'
 import { createVisits, roof, shown, visitsPlugin } from './index.js'
 import { page } from './parts.js'
 
@@ -85,7 +84,9 @@ export const createPage = (host, { title = () => '' } = {}) => {
   })
 }
 
-export default (host, options) => definePlugin({
-  ...visitsPlugin({ menus: [{ path: '/visits', title: '访问', component: createPage(host, options) }] }),
-  blocks: [{ id: 'week', title: '访问', component: createWeek(host), fits: ['home', 'side', 'dialog'], at: ['home'], perm: 'visits:read', order: 60 }]
+export default (host, options) => visitsPlugin({
+  blocks: [
+    { id: 'all', path: '/visits', title: '访问', component: createPage(host, options), fits: ['page'] },
+    { id: 'week', title: '访问', component: createWeek(host), fits: ['home', 'side', 'dialog'], at: ['home'], perm: 'visits:read', order: 60 }
+  ]
 })

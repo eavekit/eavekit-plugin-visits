@@ -1,5 +1,7 @@
-// 访问统计的前端：只有逻辑，页面由站点写。菜单由站点传进来
-export const visitsPlugin = ({ menus = [] } = {}) => ({ name: 'visits', protocol: '0.1', requires: [], menus })
+// 访问统计的前端：只有逻辑，页面由站点写。界面上的几块由站点传进来
+import { definePlugin } from 'eavekit-web'
+
+export const visitsPlugin = ({ blocks = [] } = {}) => definePlugin({ name: 'visits', protocol: '0.1', blocks })
 
 // 用 Vue 的站点把 reactive 传进来，s 变了页面就跟着变。host.api 见协议第 10 节
 export const createVisits = ({ api }, { reactive = x => x } = {}) => {

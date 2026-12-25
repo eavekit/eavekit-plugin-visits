@@ -1,6 +1,6 @@
 {
   "name": "eavekit-visits-web",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "private": true,
   "type": "module",
   "exports": {
@@ -16,7 +16,7 @@
   ],
   "peerDependencies": {
     "vue": "^3.5.0",
-    "eavekit-web": "^0.1.0"
+    "eavekit-web": "^0.1.23"
   },
   "scripts": {
     "test": "node --test"

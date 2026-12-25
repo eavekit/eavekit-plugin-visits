@@ -1,9 +1,14 @@
 import assert from 'node:assert/strict'
+import { register } from 'node:module'
 import { test } from 'node:test'
-import { createVisits, roof, shown, visitsPlugin } from './index.js'
+
+// 检查时不装 eavekit-web，给最小的替身。认不认得由框架那边拿真的再查一遍
+const stub = 'data:text/javascript,' + encodeURIComponent('export const definePlugin = x => x')
+register('data:text/javascript,' + encodeURIComponent(`export const resolve = (name, at, next) => name === 'eavekit-web' ? { url: ${JSON.stringify(stub)}, shortCircuit: true } : next(name, at)`))
+const { createVisits, roof, shown, visitsPlugin } = await import('./index.js')
 
 test('报名字、版本和菜单', () => {
-  assert.deepEqual(visitsPlugin(), { name: 'visits', protocol: '0.1', requires: [], menus: [] })
+  assert.deepEqual(visitsPlugin(), { name: 'visits', protocol: '0.1', blocks: [] })
 })
 test('换天数时，后到的旧结果不盖掉新的', async () => {
   const wait = {}, api = { get: (path, { days }) => new Promise(ok => { wait[days] = () => ok({ days: [{ views: days, people: 1 }, { views: 1, people: 1 }] }) }) }
