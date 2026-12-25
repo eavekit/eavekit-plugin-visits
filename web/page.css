@@ -28,6 +28,7 @@
 [data-plugin="visits"] .count b { font-size: 2em; line-height: 1.2; font-weight: 400 }
 [data-plugin="visits"] .count span { margin-left: auto; font-size: .875em; color: var(--quiet) }
 [data-plugin="visits"] .days { display: flex; height: 160px; border-bottom: 1px solid var(--edge); touch-action: pan-y; cursor: crosshair }
+[data-place="side"] [data-plugin="visits"] .days { height: 90px }
 [data-plugin="visits"] .days i { flex: 1; display: flex; align-items: flex-end; border-inline: 1px solid transparent }
 [data-plugin="visits"] .days i::after { content: ""; width: 100%; max-width: 24px; margin-inline: auto; height: max(calc(var(--h) * 100%), 1px); background: var(--link, light-dark(#2a5fb8, #8ab4f8)) }
 [data-plugin="visits"] .days i.on { background: color-mix(in srgb, currentColor 12%, transparent) }
