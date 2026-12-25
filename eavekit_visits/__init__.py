@@ -1,0 +1,74 @@
+"""访问统计。读网站自己的访问日志，不往网页里放脚本。认日志在 reader.py，表在 store.py，做事的函数在 service.py。"""
+
+import hashlib
+import logging
+import os
+from pathlib import Path
+
+from eavekit import Permission, Plugin, Setting, Task
+from fastapi import APIRouter, Query
+
+from . import service, store
+
+log = logging.getLogger("eavekit.visits")
+
+
+class Visits(Plugin):
+    name = "visits"
+    title = "访问统计"
+    protocol = "0.1"
+    version = "0.1.0"
+    metadata = store.meta
+    permissions = (Permission("visits:read", "看每天多少人来、看了什么", "访问统计"),)
+    settings = (
+        Setting("visits_log", "日志文件", "", "网站的访问日志，nginx 的 combined 写法。空着就不读"),
+        Setting("visits_sites", "自己的网址", "", "几个用逗号隔开。从这些网址点过来的不算来源"),
+        Setting("visits_hours", "时区", 8, "比世界时早几小时，按它分每一天"),
+        Setting("visits_days", "留几天的数", 400),
+    )
+    tasks = (Task("读访问日志", "follow", 5), Task("清理旧的统计", "sweep", 720))
+    slots = {"monitor.checks": "checks"}
+
+    def setup(self, kit):
+        self.kit, self.salt, self.wrong = kit, os.urandom(16), ""
+
+    def follow(self, db):
+        """每次最多读十批。读不完下一轮接着读，不会一直占着。"""
+        host, vault = self.kit.host, self.kit.service("vault")
+        path, self.wrong = host.setting("visits_log"), ""
+        if not path:
+            return
+        mine = {s.strip().split("//")[-1].split("/")[0].split(":")[0].removeprefix("www.") for s in host.setting("visits_sites").replace("，", ",").split(",")} - {""}
+
+        def tag(day: str, who: str) -> str:
+            return vault.tag(f"visits.{day}", who) if vault else hashlib.blake2b(f"{day} {who}".encode(), key=self.salt, digest_size=16).hexdigest()
+
+        try:
+            for _ in range(10):
+                more = service.follow(db, Path(path), host.setting("visits_hours"), mine, tag)
+                db.commit()
+                if not more:
+                    break
+        except OSError as e:
+            db.rollback()
+            self.wrong = f"读不到网站的访问日志：{type(e).__name__}"
+            log.warning("%s", self.wrong)
+
+    def sweep(self, db):
+        host = self.kit.host
+        service.sweep(db, service.today(host.setting("visits_hours")), max(host.setting("visits_days"), 1))
+        db.commit()
+
+    def checks(self, db):
+        return {"visits log": self.wrong} if self.wrong else {}
+
+    def routers(self):
+        host = self.kit.host
+        api = APIRouter(prefix="/visits")
+
+        @api.get("")
+        def look(days: int = Query(30, ge=1, le=400), me=host.user("visits:read"), db=host.db()):
+            """最近几天每天多少次、多少人，看得最多的页面，从哪些网站来"""
+            return {"on": bool(host.setting("visits_log")), **service.look(db, service.today(host.setting("visits_hours")), days)}
+
+        return [api]

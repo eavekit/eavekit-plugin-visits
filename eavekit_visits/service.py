@@ -1,0 +1,94 @@
+"""真正做事的函数：不认识 HTTP，也不提交，由接口或定时任务提交。"""
+
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+from sqlalchemy import delete, func, select, update
+from sqlalchemy.dialects import postgresql, sqlite
+
+from . import reader
+from .store import count, mark, seen
+
+BATCH = 4_000_000  # 一次最多读这么多字节，约两万行
+SOURCES = 200  # 一天最多记这么多个来源，有人乱填来源也撑不大
+
+
+def today(hours: int) -> str:
+    return (datetime.now(UTC) + timedelta(hours=hours)).date().isoformat()
+
+
+def before(day: str, days: int) -> str:
+    return (datetime.fromisoformat(day) - timedelta(days=days)).date().isoformat()
+
+
+def _insert(db):
+    return postgresql.insert if db.get_bind().dialect.name == "postgresql" else sqlite.insert
+
+
+def _add(db, day: str, kind: str, name: str, number: int) -> None:
+    put = _insert(db)(count).values(day=day, kind=kind, name=name, number=number)
+    db.execute(put.on_conflict_do_update(index_elements=["day", "kind", "name"], set_={"number": count.c.number + put.excluded.number}))
+
+
+def save(db, got: reader.Tally, tag: Callable[[str, str], str]) -> None:
+    """把数出来的加进去。tag(日期, 谁) 做成当天的指纹。"""
+    known: dict[str, set[str]] = {}
+    for (day, kind, name), number in sorted(got.numbers.items(), key=lambda n: (n[0][:2], -n[1])):
+        if kind == "from":
+            if day not in known:
+                known[day] = set(db.scalars(select(count.c.name).where(count.c.day == day, count.c.kind == "from")))
+            if name not in known[day] and len(known[day]) >= SOURCES:
+                continue
+            known[day].add(name)
+        _add(db, day, kind, name, number)
+    for day in {d for d, _ in got.people}:
+        new = 0
+        for who in sorted(tag(day, w) for d, w in got.people if d == day):
+            new += len(db.execute(_insert(db)(seen).values(day=day, tag=who).on_conflict_do_nothing().returning(seen.c.tag)).all())
+        if new:
+            _add(db, day, "people", "", new)
+
+
+def follow(db, path: Path, hours: int, mine: set[str], tag: Callable[[str, str], str]) -> bool:
+    """接着上次读一批。返回还有没有没读完的。读到哪和数出来的一起提交，中途断了也不会数两遍。"""
+    row, now = db.execute(select(mark).where(mark.c.path == str(path))).first(), reader.name(path)
+    where, place, moved = path, 0, False
+    if row and row.file == now:
+        place = row.place if row.place <= path.stat().st_size else 0  # 变短了是被清空过，从头读
+    elif row and (old := reader.older(path, row.file)):
+        where, place, moved = old, row.place, True  # 换了新日志，旧的先读完
+    lines, end = reader.read(where, place, BATCH)
+    if lines:
+        save(db, reader.tally(iter(lines), hours, mine), tag)
+    if moved and end == place:  # 旧的读完了，下一批从新的开头读
+        file, end, more = now, 0, True
+    else:
+        file, more = reader.name(where), moved or end - place >= BATCH // 2
+    if row:
+        db.execute(update(mark).where(mark.c.path == str(path)).values(file=file, place=end))
+    else:
+        db.execute(mark.insert().values(path=str(path), file=file, place=end))
+    return more
+
+
+def sweep(db, day: str, keep: int) -> None:
+    """今天和昨天以外的指纹删掉，太久的数也删掉。"""
+    db.execute(delete(seen).where(seen.c.day < before(day, 1)))
+    db.execute(delete(count).where(count.c.day < before(day, keep)))
+
+
+def look(db, day: str, days: int, top: int = 30) -> dict:
+    """最近几天的。没人来的那天也列出来，是 0。"""
+    first = before(day, days - 1)
+    recent = (count.c.day >= first, count.c.day <= day)
+    got = {(r.day, r.kind): r.number for r in db.execute(select(count).where(*recent, count.c.kind.in_(("all", "people", "bot"))))}
+    every = [before(day, n) for n in range(days - 1, -1, -1)]
+
+    def most(kind: str) -> list[dict]:
+        total = func.sum(count.c.number)
+        rows = db.execute(select(count.c.name, total.label("n")).where(*recent, count.c.kind == kind).group_by(count.c.name).order_by(total.desc(), count.c.name).limit(top))
+        return [{"name": r.name, "number": int(r.n)} for r in rows]
+
+    days = [{"day": d, "views": got.get((d, "all"), 0), "people": got.get((d, "people"), 0), "bots": got.get((d, "bot"), 0)} for d in every]
+    return {"days": days, "pages": most("page"), "sources": most("from")}

@@ -1,9 +1,9 @@
 [project]
-name = "eavekit-example"
+name = "eavekit-visits"
 version = "0.1.0+eave"  # 发版改这里、插件类里的 version、web/package.json 和升级记录，测试会核对四处一样
-description = "示例"
+description = "访问统计：读网站的访问日志，数每天多少人看、看了什么"
 requires-python = ">=3.12"
-dependencies = ["eavekit>=0.1.1,<0.2"]
+dependencies = ["eavekit>=0.1.3,<0.2"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "httpx>=0.27", "psycopg[binary]>=3.2"]
@@ -13,10 +13,10 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-packages = ["eavekit_example"]
+packages = ["eavekit_visits"]
 
 [tool.setuptools.package-data]
-eavekit_example = ["README.md", "icon.svg"]
+eavekit_visits = ["README.md", "icon.svg"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -29,4 +29,4 @@ select = ["E", "F", "I", "B", "UP"]
 ignore = ["B008", "E731"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["eavekit_example"]
+known-first-party = ["eavekit_visits"]

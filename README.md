@@ -1,8 +1,6 @@
-<img src="docs/banner.svg" width="100%" alt="插件模板：新插件，从这里搬进来">
+# 访问统计
 
-# 示例
-
-屋檐 EaveKit 的一个插件。做什么、怎么装、有哪些设置，都在 [eavekit_example/README.md](eavekit_example/README.md)。
+屋檐 EaveKit 的一个插件。做什么、怎么装、有哪些设置，都在 [eavekit_visits/README.md](eavekit_visits/README.md)。
 
 ## 开发
 

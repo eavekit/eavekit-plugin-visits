@@ -1,0 +1,142 @@
+import gzip
+import os
+
+import pytest
+from sqlalchemy import select
+
+from eavekit_visits import reader, service, store
+
+AGENT = "Mozilla/5.0 (X11) Firefox/140"
+DAY = "2026-12-25"
+
+
+def line(path="/", ip="1.1.1.1", at="25/Dec/2026:10:00:00 +0800", status=200, source="-", agent=AGENT, method="GET"):
+    return f'{ip} - - [{at}] "{method} {path} HTTP/2.0" {status} 123 "{source}" "{agent}" "-"\n'
+
+
+def day(site, kit, **more):
+    with site.session() as db:
+        return service.look(db, DAY, more.get("days", 1))
+
+
+@pytest.fixture
+def run(kit, site, tmp_path):
+    path = tmp_path / "access.log"
+    path.write_text("")
+    site.stored |= {"visits_log": str(path), "visits_sites": "https://www.example.com", "visits_hours": 8, "visits_days": 400}
+    plugin = kit.plugins[0]
+
+    def go(text=""):
+        with path.open("a") as f:
+            f.write(text)
+        with site.session() as db:
+            plugin.follow(db)
+        return day(site, kit)
+
+    go.path = path
+    return go
+
+
+def test_what_counts():
+    got = reader.tally(iter([
+        line("/post/a/?utm=1"), line("/post/a/index.html"), line("/%E5%85%B3%E4%BA%8E/", status=304),
+        line("/a.css"), line("/x.png"), line("/none/", status=404), line("/", method="POST"),
+        line("/", agent="Googlebot/2.1 (+http://www.google.com/bot.html)"), line("/", agent="-"), "乱七八糟\n",
+    ]), 8, set())
+    pages = {n: v for (_, kind, n), v in got.numbers.items() if kind == "page"}
+    assert pages == {"/post/a/": 2, "/关于/": 1}
+    assert got.numbers[DAY, "bot", ""] == 2 and got.numbers[DAY, "all", ""] == 3
+
+
+def test_days_follow_the_time_zone():
+    got = reader.tally(iter([line(at="24/Dec/2026:16:30:00 +0000"), line(at="25/Dec/2026:00:10:00 +0800"), line(at="24/Dec/2026:12:00:00 -0500")]), 8, set())
+    assert got.numbers[DAY, "all", ""] == 3
+
+
+def test_sources(run):
+    got = run(line(source="https://www.google.com/search?q=secret") + line(source="https://example.com/a/") + line(source="http://[bad"))
+    assert got["sources"] == [{"name": "google.com", "number": 1}]
+
+
+def test_people_counted_once_across_batches(run):
+    run(line() + line("/b/") + line(ip="2.2.2.2"))
+    got = run(line("/c/") + line(ip="3.3.3.3"))
+    assert got["days"][0] == {"day": DAY, "views": 5, "people": 3, "bots": 0}
+
+
+def test_no_address_is_stored(run, site):
+    run(line(ip="203.0.113.77"))
+    with site.session() as db:
+        everything = "".join(str(r) for t in store.meta.sorted_tables for r in db.execute(select(t)))
+    assert "203.0.113.77" not in everything and "Firefox" not in everything
+
+
+def test_half_a_line_waits(run):
+    whole = line()
+    assert run(whole + whole[:30])["days"][0]["views"] == 1
+    assert run(whole[30:])["days"][0]["views"] == 2
+    assert run()["days"][0]["views"] == 2
+
+
+def test_new_log_every_day(run):
+    run(line())
+    with run.path.open("a") as f:  # 换日志前最后写的一行还没读
+        f.write(line("/late/"))
+    os.rename(run.path, f"{run.path}-20261225")
+    run.path.write_text(line("/new/"))
+    got = run()
+    assert got["days"][0]["views"] == 3
+    assert run()["days"][0]["views"] == 3
+
+
+def test_old_log_already_packed(run):
+    run(line())
+    with gzip.open(f"{run.path}-1.gz", "wb") as f:
+        f.write(b"x")
+    os.rename(run.path, f"{run.path}.away.gz")
+    run.path.write_text(line())
+    assert run()["days"][0]["views"] == 2
+
+
+def test_emptied_log(run):
+    run(line() * 3)
+    run.path.write_text(line())
+    assert run()["days"][0]["views"] == 4
+
+
+def test_many_batches(run, monkeypatch):
+    monkeypatch.setattr(service, "BATCH", 1000)
+    text = line() * 40
+    run(text)
+    for _ in range(6):
+        got = run()
+    assert got["days"][0]["views"] == 40
+
+
+def test_too_many_sources(run, monkeypatch):
+    monkeypatch.setattr(service, "SOURCES", 3)
+    run("".join(line(source=f"https://s{i}.net/") for i in range(9)))
+    assert len(run(line(source="https://t.net/") + line(source="https://s0.net/"))["sources"]) == 3
+
+
+def test_missing_log_is_reported(run, kit, site):
+    run.path.unlink()
+    with site.session() as db:
+        kit.plugins[0].follow(db)
+        assert "读不到" in kit.plugins[0].checks(db)["visits log"]
+
+
+def test_sweep(run, site):
+    run(line(at="01/Jan/2025:10:00:00 +0800") + line())
+    with site.session() as db:
+        service.sweep(db, "2026-12-27", 400)
+        db.commit()
+        assert db.execute(select(store.seen)).all() == []
+        assert set(db.scalars(select(store.count.c.day))) == {DAY}
+
+
+def test_page(client):
+    got = client.get("/visits?days=7").json()
+    assert got["on"] is False and len(got["days"]) == 7
+    assert client.get("/visits?days=0").status_code == 422
+    assert client.get("/visits", headers={"x-can": ""}).status_code in (401, 403)
