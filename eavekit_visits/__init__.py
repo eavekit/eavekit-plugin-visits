@@ -15,7 +15,7 @@ class Visits(Plugin):
     name = "visits"
     title = "访问统计"
     protocol = "0.1"
-    version = "0.1.4"
+    version = "0.1.5"
     project = "eavekit/eavekit-plugin-visits"
     metadata = store.meta
     migrations = (Migration("keep_out_of_backups", store.keep_out_of_backups, new_site=True),)
@@ -69,6 +69,7 @@ class Visits(Plugin):
         @api.get("")
         def look(days: int = Query(30, ge=1, le=400), me=host.user("visits:read"), db=host.db()):
             """最近几天每天多少次、多少人，看得最多的页面，从哪些网站来"""
-            return {"on": bool(host.setting("visits_log")), **service.look(db, service.today(host.setting("visits_hours")), days)}
+            here = {"on": bool(host.setting("visits_log")), "site": service.home(host.setting("visits_sites"))}
+            return here | service.look(db, service.today(host.setting("visits_hours")), days)
 
         return [api]

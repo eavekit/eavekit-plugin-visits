@@ -1,6 +1,7 @@
 """真正做事的函数：不认识 HTTP，也不提交，由接口或定时任务提交。"""
 
 import hashlib
+import re
 import secrets
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
@@ -22,6 +23,14 @@ def today(hours: int) -> str:
 
 def before(day: str, days: int) -> str:
     return (datetime.fromisoformat(day) - timedelta(days=days)).date().isoformat()
+
+
+def home(sites: str) -> str:
+    """填的第一个网址，页面拿它拼链接。只留协议和域名，没写协议就当 https。"""
+    first = sites.replace("，", ",").split(",")[0].strip()
+    scheme, _, rest = first.rpartition("://")
+    host = rest.split("/")[0]
+    return f"{'http' if scheme.lower() == 'http' else 'https'}://{host}" if re.fullmatch(r"[\w.-]+(:\d+)?", host) else ""
 
 
 def _insert(db):

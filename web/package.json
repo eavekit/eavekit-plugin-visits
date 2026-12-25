@@ -1,10 +1,24 @@
 {
   "name": "eavekit-visits-web",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "private": true,
   "type": "module",
-  "exports": "./index.js",
-  "files": ["index.js"],
-  "peerDependencies": { "vue": "^3.5.0", "eavekit-web": "^0.1.0" },
-  "scripts": { "test": "node --test" }
+  "exports": {
+    ".": "./index.js",
+    "./page.js": "./page.js",
+    "./page.css": "./page.css"
+  },
+  "files": [
+    "index.js",
+    "page.css",
+    "page.js",
+    "parts.js"
+  ],
+  "peerDependencies": {
+    "vue": "^3.5.0",
+    "eavekit-web": "^0.1.0"
+  },
+  "scripts": {
+    "test": "node --test"
+  }
 }

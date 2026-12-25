@@ -170,6 +170,12 @@ def test_sweep(run, site):
         assert set(db.scalars(select(store.count.c.day))) == {DAY}
 
 
+def test_own_site_for_links():
+    for told, want in {"https://www.example.com, example.com": "https://www.example.com", "www.example.com，b.com": "https://www.example.com", "http://127.0.0.1:8000/x": "http://127.0.0.1:8000",
+                       "": "", "javascript:alert(1)": "", "javascript://a.com": "https://a.com", 'a"b.com': ""}.items():
+        assert service.home(told) == want
+
+
 def test_page(client):
     got = client.get("/visits?days=7").json()
     assert got["on"] is False and len(got["days"]) == 7
