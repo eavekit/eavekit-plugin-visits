@@ -1,5 +1,6 @@
 """每个插件都要过的，一般不用改。"""
 
+import ast
 import json
 import tomllib
 from importlib.metadata import entry_points
@@ -21,6 +22,15 @@ def test_same_version_everywhere():
     assert tomllib.loads((ROOT / "pyproject.toml").read_text("utf-8"))["project"]["version"] == f"{here}+eave"
     assert json.loads((ROOT / "web/package.json").read_text("utf-8"))["version"] == here
     assert f"protocol: '{Visits.protocol}'" in (ROOT / "web/index.js").read_text("utf-8")
+
+
+def test_says_what_it_needs():
+    """后台安装和打包时不运行代码就要读得到，所以这几样都得直接写成文字。"""
+    code = ast.parse((ROOT / "eavekit_visits/__init__.py").read_text("utf-8")).body
+    (body,) = [c.body for c in code if isinstance(c, ast.ClassDef) and c.name == "Visits"]
+    told = {a.targets[0].id: a.value for a in body if isinstance(a, ast.Assign)}
+    assert ast.literal_eval(told["project"]) == "eavekit/eavekit-plugin-visits"
+    assert all(ast.literal_eval(told[k]) for k in ("depends", "suggests", "essential") if k in told)
 
 
 def test_can_be_made_without_arguments():
