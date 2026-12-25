@@ -2,8 +2,9 @@ import gzip
 import os
 
 import pytest
+from conftest import PG
 from eavekit import Refuse
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from eavekit_visits import reader, service, store
 
@@ -24,7 +25,7 @@ def day(site, kit, **more):
 def run(kit, site, tmp_path):
     path = tmp_path / "access.log"
     path.write_text("")
-    site.stored |= {"visits_log": str(path), "visits_sites": "https://www.example.com", "visits_hours": 8, "visits_days": 400}
+    site.stored |= {"visits_log": str(path), "visits_sites": "https://www.example.com", "visits_hours": 8, "visits_days": 365}
     plugin = kit.plugins[0]
 
     def go(text=""):
@@ -70,6 +71,28 @@ def test_no_address_is_stored(run, site):
     with site.session() as db:
         everything = "".join(str(r) for t in store.meta.sorted_tables for r in db.execute(select(t)))
     assert "203.0.113.77" not in everything and "Firefox" not in everything
+
+
+def test_marks_need_the_value_of_the_day(run, site):
+    """同一个人每天的标记不一样；随机值删了，标记就没有依据了。"""
+    run(line() + line(at="24/Dec/2026:10:00:00 +0800"))
+    with site.session() as db:
+        assert len(set(db.scalars(select(store.salt.c.value)))) == len(set(db.scalars(select(store.seen.c.tag)))) == 2
+
+
+@pytest.mark.skipif(not PG, reason="只有 PostgreSQL 有这种表")
+def test_temporary_tables_stay_out_of_backups(site, kit):
+    with site.session() as db:
+        kinds = dict(db.execute(text("SELECT relname, relpersistence::text FROM pg_class WHERE relkind = 'r' AND relname LIKE 'visits_%'")).all())
+    assert kinds == {"visits_seen": "u", "visits_salt": "u", "visits_count": "p", "visits_mark": "p"}
+
+
+def test_old_marks_go_when_upgrading(run, site):
+    run(line())
+    with site.session() as db:
+        store.keep_out_of_backups(db)
+        db.commit()
+        assert db.execute(select(store.seen)).all() == []
 
 
 def test_half_a_line_waits(run):
@@ -130,9 +153,9 @@ def test_missing_log_is_reported(run, kit, site):
 def test_sweep(run, site):
     run(line(at="01/Jan/2025:10:00:00 +0800") + line())
     with site.session() as db:
-        service.sweep(db, "2026-12-27", 400)
+        service.sweep(db, "2026-12-27", 365)
         db.commit()
-        assert db.execute(select(store.seen)).all() == []
+        assert db.execute(select(store.seen)).all() == db.execute(select(store.salt)).all() == []
         assert set(db.scalars(select(store.count.c.day))) == {DAY}
 
 

@@ -1,11 +1,9 @@
 """访问统计。读网站自己的访问日志，不往网页里放脚本。认日志在 reader.py，表在 store.py，做事的函数在 service.py。"""
 
-import hashlib
 import logging
-import os
 from pathlib import Path
 
-from eavekit import Permission, Plugin, Setting, Task
+from eavekit import Migration, Permission, Plugin, Setting, Task
 from fastapi import APIRouter, Query
 
 from . import service, store
@@ -17,35 +15,33 @@ class Visits(Plugin):
     name = "visits"
     title = "访问统计"
     protocol = "0.1"
-    version = "0.1.1"
+    version = "0.1.2"
     metadata = store.meta
+    migrations = (Migration("keep_out_of_backups", store.keep_out_of_backups, new_site=True),)
     permissions = (Permission("visits:read", "看每天多少人来、看了什么", "访问统计"),)
     settings = (
         Setting("visits_log", "日志文件", "", "网站的访问日志，nginx 的 combined 写法。空着就不读"),
         Setting("visits_sites", "自己的网址", "", "几个用逗号隔开。从这些网址点过来的不算来源"),
         Setting("visits_hours", "时区", 8, "比世界时早几小时，按它分每一天", unit="小时", least=-12, most=14),
-        Setting("visits_days", "留几天的数", 400, unit="天", least=1, most=3650),
+        Setting("visits_days", "留几天的数", 365, unit="天", least=1, most=3650),
     )
     tasks = (Task("读访问日志", "follow", 5), Task("清理旧的统计", "sweep", 720))
     slots = {"monitor.checks": "checks"}
 
     def setup(self, kit):
-        self.kit, self.salt, self.wrong = kit, os.urandom(16), ""
+        self.kit, self.wrong = kit, ""
 
     def follow(self, db):
         """每次最多读十批。读不完下一轮接着读，不会一直占着。"""
-        host, vault = self.kit.host, self.kit.service("vault")
+        host = self.kit.host
         path, self.wrong = host.setting("visits_log"), ""
         if not path:
             return
         mine = {s.strip().split("//")[-1].split("/")[0].split(":")[0].removeprefix("www.") for s in host.setting("visits_sites").replace("，", ",").split(",")} - {""}
 
-        def tag(day: str, who: str) -> str:
-            return vault.tag(f"visits.{day}", who) if vault else hashlib.blake2b(f"{day} {who}".encode(), key=self.salt, digest_size=16).hexdigest()
-
         try:
             for _ in range(10):
-                more = service.follow(db, Path(path), host.setting("visits_hours"), mine, tag)
+                more = service.follow(db, Path(path), host.setting("visits_hours"), mine)
                 db.commit()
                 if not more:
                     break

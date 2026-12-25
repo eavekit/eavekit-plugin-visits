@@ -1,6 +1,7 @@
 """真正做事的函数：不认识 HTTP，也不提交，由接口或定时任务提交。"""
 
-from collections.abc import Callable
+import hashlib
+import secrets
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -8,7 +9,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects import postgresql, sqlite
 
 from . import reader
-from .store import count, mark, seen
+from .store import count, mark, salt, seen
 
 BATCH = 4_000_000  # 一次最多读这么多字节，约两万行
 MOST = {"from": 200, "page": 1000}  # 一天最多记这么多个来源和页面，有人乱填也撑不大。多出来的只算进总次数
@@ -31,8 +32,14 @@ def _add(db, day: str, kind: str, name: str, number: int) -> None:
     db.execute(put.on_conflict_do_update(index_elements=["day", "kind", "name"], set_={"number": count.c.number + put.excluded.number}))
 
 
-def save(db, got: reader.Tally, tag: Callable[[str, str], str]) -> None:
-    """把数出来的加进去。tag(日期, 谁) 做成当天的指纹。"""
+def day_salt(db, day: str) -> bytes:
+    """这一天的随机值，第一次用到时生成。"""
+    db.execute(_insert(db)(salt).values(day=day, value=secrets.token_hex(32)).on_conflict_do_nothing())
+    return bytes.fromhex(db.scalar(select(salt.c.value).where(salt.c.day == day)))
+
+
+def save(db, got: reader.Tally) -> None:
+    """把数出来的加进去。"""
     known: dict[tuple[str, str], set[str]] = {}
     for (day, kind, name), number in sorted(got.numbers.items(), key=lambda n: (n[0][:2], -n[1])):
         if kind in MOST:
@@ -43,14 +50,14 @@ def save(db, got: reader.Tally, tag: Callable[[str, str], str]) -> None:
             known[day, kind].add(name)
         _add(db, day, kind, name, number)
     for day in {d for d, _ in got.people}:
-        new = 0
-        for who in sorted(tag(day, w) for d, w in got.people if d == day):
+        new, key = 0, day_salt(db, day)
+        for who in sorted(hashlib.blake2b(w.encode(), key=key, digest_size=16).hexdigest() for d, w in got.people if d == day):
             new += len(db.execute(_insert(db)(seen).values(day=day, tag=who).on_conflict_do_nothing().returning(seen.c.tag)).all())
         if new:
             _add(db, day, "people", "", new)
 
 
-def follow(db, path: Path, hours: int, mine: set[str], tag: Callable[[str, str], str]) -> bool:
+def follow(db, path: Path, hours: int, mine: set[str]) -> bool:
     """接着上次读一批。返回还有没有没读完的。读到哪和数出来的一起提交，中途断了也不会数两遍。"""
     row, now = db.execute(select(mark).where(mark.c.path == str(path))).first(), reader.name(path)
     where, place, moved = path, 0, False
@@ -60,7 +67,7 @@ def follow(db, path: Path, hours: int, mine: set[str], tag: Callable[[str, str],
         where, place, moved = old, row.place, True  # 换了新日志，旧的先读完
     lines, end = reader.read(where, place, BATCH)
     if lines:
-        save(db, reader.tally(iter(lines), hours, mine), tag)
+        save(db, reader.tally(iter(lines), hours, mine))
     if moved and end == place:  # 旧的读完了，下一批从新的开头读
         file, end, more = now, 0, True
     else:
@@ -73,8 +80,9 @@ def follow(db, path: Path, hours: int, mine: set[str], tag: Callable[[str, str],
 
 
 def sweep(db, day: str, keep: int) -> None:
-    """今天和昨天以外的指纹删掉，太久的数也删掉。"""
-    db.execute(delete(seen).where(seen.c.day < before(day, 1)))
+    """今天和昨天以外的标记和随机值删掉，太久的数也删掉。"""
+    for table in (seen, salt):
+        db.execute(delete(table).where(table.c.day < before(day, 1)))
     db.execute(delete(count).where(count.c.day < before(day, keep)))
 
 
