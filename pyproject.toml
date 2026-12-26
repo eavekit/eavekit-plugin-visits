@@ -1,7 +1,7 @@
 [project]
 name = "eavekit-visits"
-version = "0.1.10+eave"  # 发版改这里、插件类里的 version、web/package.json 和升级记录，测试会核对四处一样
-description = "每天多少人来、看了什么、从哪里来，不用在网页里放脚本"
+version = "0.1.11+eave"  # 发版改这里、插件类里的 version、web/package.json 和升级记录，测试会核对四处一样
+description = "统计访客数、页面浏览量和访问来源，无需在网页中加入脚本"
 readme = "README.md"
 requires-python = ">=3.12"
 license = "Apache-2.0"
