@@ -4,6 +4,8 @@ version = "0.1.10+eave"  # 发版改这里、插件类里的 version、web/packa
 description = "每天多少人来、看了什么、从哪里来，不用在网页里放脚本"
 readme = "README.md"
 requires-python = ">=3.12"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 dependencies = ["eavekit>=0.1.25,<0.2"]
 
 [project.optional-dependencies]
