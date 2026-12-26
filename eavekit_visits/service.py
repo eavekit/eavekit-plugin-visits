@@ -7,8 +7,8 @@ from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from eavekit import sql
 from sqlalchemy import delete, func, select, update
-from sqlalchemy.dialects import postgresql, sqlite
 
 from . import reader
 from .store import count, mark, salt, seen
@@ -33,18 +33,13 @@ def home(sites: str) -> str:
     return f"{'http' if scheme.lower() == 'http' else 'https'}://{host}" if re.fullmatch(r"[\w.-]+(:\d+)?", host) else ""
 
 
-def _insert(db):
-    return postgresql.insert if db.get_bind().dialect.name == "postgresql" else sqlite.insert
-
-
 def _add(db, day: str, kind: str, name: str, number: int) -> None:
-    put = _insert(db)(count).values(day=day, kind=kind, name=name, number=number)
-    db.execute(put.on_conflict_do_update(index_elements=["day", "kind", "name"], set_={"number": count.c.number + put.excluded.number}))
+    sql.put(db, count, {"day": day, "kind": kind, "name": name, "number": number}, plus=["number"])
 
 
 def day_salt(db, day: str) -> str:
     """这一天的随机值，第一次用到时生成。"""
-    db.execute(_insert(db)(salt).values(day=day, value=secrets.token_hex(32)).on_conflict_do_nothing())
+    sql.add(db, salt, {"day": day, "value": secrets.token_hex(32)})
     return db.scalar(select(salt.c.value).where(salt.c.day == day))
 
 
@@ -64,9 +59,8 @@ def save(db, got: reader.Tally, mix: Callable[[str], str] = plain) -> None:
             known[day, kind].add(name)
         _add(db, day, kind, name, number)
     for day in {d for d, _ in got.people}:
-        new, key = 0, day_salt(db, day)
-        for who in sorted(mix(f"{key} {w}") for d, w in got.people if d == day):
-            new += len(db.execute(_insert(db)(seen).values(day=day, tag=who).on_conflict_do_nothing().returning(seen.c.tag)).all())
+        key = day_salt(db, day)
+        new = sql.add(db, seen, *({"day": day, "tag": who} for who in sorted(mix(f"{key} {w}") for d, w in got.people if d == day)))
         if new:
             _add(db, day, "people", "", new)
 

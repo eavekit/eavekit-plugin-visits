@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import pytest
 from conftest import PG
 from eavekit import Refuse
+from eavekit.sql import is_mysql
 from sqlalchemy import select, text
 
 from eavekit_visits import reader, service, store
@@ -96,9 +97,13 @@ def test_site_key_is_mixed_in(run, site, kit, monkeypatch):
     assert tag != service.plain(f"{value} 1.1.1.1 {AGENT}") and tag == vault.tag("visits", f"{value} 1.1.1.1 {AGENT}")
 
 
-@pytest.mark.skipif(not PG, reason="只有 PostgreSQL 有这种表")
+@pytest.mark.skipif(not PG, reason="SQLite 没有这种表")
 def test_temporary_tables_stay_out_of_backups(site, kit):
     with site.session() as db:
+        if is_mysql(db):
+            told = db.scalars(text("SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() AND table_comment = '不进备份'"))
+            assert set(told) == {"visits_seen", "visits_salt"}
+            return
         kinds = dict(db.execute(text("SELECT relname, relpersistence::text FROM pg_class WHERE relkind = 'r' AND relname LIKE 'visits_%'")).all())
     assert kinds == {"visits_seen": "u", "visits_salt": "u", "visits_count": "p", "visits_mark": "p"}
 

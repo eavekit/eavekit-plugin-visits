@@ -18,7 +18,7 @@
 
 ## 安装和开关
 
-需要协议 0.1，数据库用 SQLite 或 PostgreSQL 都行，不用参数。
+需要协议 0.1，数据库用 SQLite、PostgreSQL、MySQL、MariaDB 都行，不用参数。
 
 ```python
 kit = Kit(Site(), [Visits()])
@@ -80,6 +80,12 @@ kit = Kit(Site(), [Visits()])
 
 ## 升级记录
 
+### 0.1.10
+
+MySQL、MariaDB 也能用了，以前一记数就出错。数人用的临时标记在那上面也不进备份（配备份插件 0.2.9）。别的没有变。
+
+要框架 0.1.25。没有升级步骤，能直接退回 0.1.9。
+
 ### 0.1.9
 
 前端的写法换成 `blocks`，`visitsPlugin({ menus })` 改成 `visitsPlugin({ blocks })`，页面和地址不变。带上两张截图，插件管理 0.5.0 起在市场里看得到。
@@ -139,7 +145,7 @@ pip install --find-links vendor -e '.[dev]'
 pytest && (cd web && node --test)
 ```
 
-换成 PostgreSQL 再测一遍。它会清空那个库的 `public`，只能指向空库：
+换成 PostgreSQL、MySQL 或 MariaDB 再测一遍。会清空那个库，只能指向专门测试用的空库：
 
 ```bash
 EAVEKIT_TEST_DB=postgresql+psycopg://用户:密码@127.0.0.1/空库 pytest

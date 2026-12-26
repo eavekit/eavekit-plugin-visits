@@ -1,3 +1,4 @@
+from eavekit import sql
 from sqlalchemy import BigInteger, Column, Integer, MetaData, String, Table, delete, text
 
 meta = MetaData()
@@ -16,10 +17,13 @@ mark = Table("visits_mark", meta, Column("path", String(500), primary_key=True),
 
 
 def keep_out_of_backups(db) -> None:
-    """标记和随机值不进备份：PostgreSQL 里改成不记日志的表，备份插件会跳过这种表的内容。数据库异常重启时它们会清空，只是当天的人数多算一些。
+    """标记和随机值不进备份：PostgreSQL 里改成不记日志的表，MySQL、MariaDB 里写在表的说明上，备份插件会跳过这种表的内容。PostgreSQL异常重启时它们会清空，只是当天的人数多算一些。
 
     以前的标记不是用随机值算的，一起清掉。"""
     db.execute(delete(seen))
     if db.get_bind().dialect.name == "postgresql":
         for table in (seen, salt):
             db.execute(text(f"ALTER TABLE {table.name} SET UNLOGGED"))
+    elif sql.is_mysql(db):
+        for table in (seen, salt):
+            db.execute(text(f"ALTER TABLE {table.name} COMMENT = '不进备份'"))
