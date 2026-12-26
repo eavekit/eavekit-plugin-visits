@@ -2,6 +2,7 @@
   "name": "eavekit-visits-web",
   "version": "0.1.10",
   "private": true,
+  "license": "Apache-2.0",
   "type": "module",
   "exports": {
     ".": "./index.js",
