@@ -16,16 +16,16 @@ class Visits(Plugin):
     title = "访问统计"
     tags = ("网站", "统计")
     protocol = "0.1"
-    version = "0.1.10"
+    version = "0.1.11"
     project = "eavekit/eavekit-plugin-visits"
     metadata = store.meta
     migrations = (Migration("keep_out_of_backups", store.keep_out_of_backups, new_site=True),)
-    permissions = (Permission("visits:read", "看每天多少人来、看了什么", "访问统计"),)
+    permissions = (Permission("visits:read", "查看访问统计", "访问统计"),)
     settings = (
-        Setting("visits_log", "日志文件", "", "网站的访问日志，nginx 的 combined 写法。空着就不读"),
-        Setting("visits_sites", "自己的网址", "", "几个用逗号隔开。从这些网址点过来的不算来源"),
-        Setting("visits_hours", "时区", 8, "比世界时早几小时，按它分每一天", unit="小时", least=-12, most=14),
-        Setting("visits_days", "留几天的数", 365, unit="天", least=1, most=3650),
+        Setting("visits_log", "日志文件", "", "网站访问日志，nginx combined 格式。留空则不读取"),
+        Setting("visits_sites", "站点网址", "", "多个用逗号分隔。来自这些网址的访问不计入来源"),
+        Setting("visits_hours", "时区", 8, "与 UTC 的时差（小时），用于划分每天的统计", unit="小时", least=-12, most=14),
+        Setting("visits_days", "数据保留时间", 365, unit="天", least=1, most=3650),
     )
     tasks = (Task("读访问日志", "follow", 5), Task("清理旧的统计", "sweep", 720))
     slots = {"monitor.checks": "checks"}
