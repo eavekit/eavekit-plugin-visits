@@ -35,7 +35,7 @@ class Tally:
 
 @dataclass(frozen=True)
 class Rule:
-    """另外要数的一种地址。写法里的 * 是一段不带斜杠的字，名字里的 * 换成它。"""
+    """一条自定义统计地址。写法里的 * 是一段不带斜杠的字，名字里的 * 换成它。"""
 
     match: re.Pattern
     name: str
@@ -97,7 +97,7 @@ def device(agent: str) -> tuple[str, str, str]:
 
 
 def tally(lines: Iterable[str], hours: int, mine: set[str], extra: Sequence[Rule] = (), owner: str = "") -> Tally:
-    """数一批日志。mine 是自己网站的域名，从自己的页面点过来的不算来源。extra 是另外要数的地址，owner 是站长标记。"""
+    """数一批日志。mine 是自己网站的域名，从自己的页面点过来的不算来源。extra 是自定义统计地址，owner 是站长标记。"""
     out, zone = Tally(), timedelta(hours=hours)
     for line in lines:
         if not (m := LINE.match(line)):

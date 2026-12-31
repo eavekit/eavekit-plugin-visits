@@ -255,7 +255,7 @@ def test_more_pages(run, client, monkeypatch):
 
 
 def test_days_from_the_old_version(run, site):
-    """旧版只记了次数：那天每页的人数是空的，不能说成 0；设备和钟点告诉页面从哪天算起。"""
+    """旧版只记了次数：那天每页的人数是空的，不能说成 0；设备和时段告诉页面从哪天算起。"""
     with site.session() as db:
         for kind, name in (("all", ""), ("people", ""), ("page", "/")):
             service._add(db, "2026-12-24", kind, name, 5)

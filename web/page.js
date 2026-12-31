@@ -92,7 +92,7 @@ export const createPage = (host, { title = () => '' } = {}) => {
     return h('section', [h('h3', '热门页面'), h('ol', all.slice(0, 5).map(row)), all.length > 5 && h('details', { key: 'pages' }, [h('summary', `展开其余${s.more && all.length >= 30 ? '页面' : ` ${all.length - 5} 项`}`), h('ol', all.slice(5).map(row)),
       s.more && all.length >= 30 && h('div', { class: 'acts' }, k.button('加载更多', () => k.soon(visits.next)))])])
   }
-  const lost = () => tops('打不开的地址', s.box.lost, name => name, p => [[p.inside, '本站'], [p.outside, '外站'], [p.number - p.inside - p.outside, '来源不明']].filter(([n]) => n).map(([n, from]) => `${from} ${n} 次`).join('，'))
+  const lost = () => tops('404 地址', s.box.lost, name => name, p => [[p.inside, '本站'], [p.outside, '外站'], [p.number - p.inside - p.outside, '来源不明']].filter(([n]) => n).map(([n, from]) => `${from} ${n} 次`).join('，'))
   const hours = () => {
     const each = s.box.hours; if (!each.length) return null
     const top = Math.max(...each), at = each.indexOf(top)
@@ -110,7 +110,7 @@ export const createPage = (host, { title = () => '' } = {}) => {
     view: k => {
       if (!s.box.on && !sum('views')) return empty(OFF)
       const box = shown(s.box), tabs = k.tabs(s.range, [[7, '7 天'], [30, '30 天'], [90, '90 天'], [365, '1 年']], n => { k.s.at = k.s.over = -1; k.soon(() => visits.pick(n)) })
-      const odd = s.box.odd.length > 0 && k.none(`“另外要数的地址”中有无法识别的规则，已忽略：${s.box.odd.join('，')}`), extras = tops('另外要数的地址', s.box.extras, name => name)
+      const odd = s.box.odd.length > 0 && k.none(`“自定义统计地址”中有无法识别的规则，已忽略：${s.box.odd.join('，')}`), extras = tops('自定义统计地址', s.box.extras, name => name)
       if (!sum('views')) return [tabs, odd, empty(s.box.since ? '所选时间内暂无访问' : '暂无访问数据'), h('div', { class: 'tops' }, [extras, lost()])]
       return [!s.box.on && k.none(OFF), h('div', { class: 'board' }, [today(k, box), tabs, chart(k, box), about(box)]),
         odd,

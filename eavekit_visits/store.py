@@ -3,7 +3,7 @@ from sqlalchemy import BigInteger, Column, Integer, MetaData, String, Table, del
 
 meta = MetaData()
 # 每天的数。kind：all 总次数，people 多少人，page 每一页，reader 每一页多少人，from 从哪个网站来，bot 爬虫，
-# device、browser、system 用什么看，hour 几点，lost、lost_in、lost_out 打不开的（没写从哪来、从自己网站、从别的网站），extra 另外要数的
+# device、browser、system 用什么看，hour 几点，lost、lost_in、lost_out 404 地址（没写从哪来、从自己网站、从别的网站），extra 自定义统计地址
 count = Table(
     "visits_count", meta,
     Column("day", String(10), primary_key=True), Column("kind", String(10), primary_key=True), Column("name", String(300), primary_key=True),

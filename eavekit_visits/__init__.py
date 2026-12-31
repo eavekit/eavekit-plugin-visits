@@ -26,7 +26,7 @@ class Visits(Plugin):
         Setting("visits_sites", "站点网址", "", "多个用逗号分隔。来自这些网址的访问不计入来源"),
         Setting("visits_hours", "时区", 8, "与 UTC 的时差（小时），用于划分每天的统计", unit="小时", least=-12, most=14),
         Setting("visits_days", "数据保留时间", 365, unit="天", least=1, most=3650),
-        Setting("visits_extra", "另外要数的地址", "", "写成“地址=名称”，多个用逗号分隔，地址中可用 * 代替一段文字，例如 /files/*.zip=下载 *。命中的按次数单独列出，不计入浏览量"),
+        Setting("visits_extra", "自定义统计地址", "", "写成“地址=名称”，多个用逗号分隔，地址中可用 * 代替一段文字，例如 /files/*.zip=下载 *。命中的按次数单独列出，不计入浏览量"),
         Setting("visits_owner", "站长标记", "", "日志每行最后一栏等于此值时不计入统计，需先在网站服务器上配置。留空则不使用"),
     )
     tasks = (Task("读访问日志", "follow", 5), Task("清理旧的统计", "sweep", 720))
@@ -82,7 +82,7 @@ class Visits(Plugin):
 
         @api.get("")
         def look(days: int = Query(30, ge=1, le=400), me=host.user("visits:read"), db=host.db()):
-            """最近几天每天多少次、多少人，和前面同样长的一段比，看得最多的页面，从哪来、用什么看、几点看，打不开的和另外要数的地址"""
+            """最近几天每天多少次、多少人，和前面同样长的一段比，看得最多的页面，从哪来、用什么看、几点看，404 地址和自定义统计地址"""
             extra, odd = reader.rules(host.setting("visits_extra"))
             here = {"on": bool(host.setting("visits_log")), "site": service.home(host.setting("visits_sites")), "odd": odd}
             return here | service.look(db, today(), days, extra)
