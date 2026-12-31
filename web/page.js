@@ -59,7 +59,7 @@ export const createWeek = host => {
     view: k => {
       if (!sum('views')) return empty(s.box.on ? '所选时间内暂无访问' : OFF)
       const box = shown(s.box)
-      return [today(k, box, true), chart(k, box), host.go && h('div', { class: 'acts' }, k.button('查看详情', () => { k.shut(); host.go('/visits') }))]
+      return [today(k, box, true), chart(k, box), host.go && h('div', { class: 'acts' }, k.button('查看全部', () => { k.shut(); host.go('/visits') }))]
     }
   })
 }
@@ -76,7 +76,7 @@ export const createPage = (host, { title = () => '' } = {}) => {
   const called = path => title(path) || (path === '/' ? '首页' : path), out = (path, text) => h('a', { href: s.box.site + encodeURI(path), target: '_blank', rel: 'noopener' }, text)
   // 点开的那一页：每天的浏览量和访客数。people 是空的，是旧版那几天没数
   const one = days => {
-    if (!days) return h('div', { class: 'one' }, h('p', { class: 'none' }, '正在读取'))
+    if (!days) return h('div', { class: 'one' }, h('p', { class: 'none' }, '正在加载'))
     const real = days.filter(d => d.views), top = Math.max(...days.map(d => d.views), 1), last = days.length - 1
     return h('div', { class: 'one' }, [
       bars(days.map(d => ({ key: d.day, tall: d.views / top, share: d.views && (d.people || 0) / d.views, tip: `${date(d)}：浏览 ${d.views} 次${d.people == null ? '' : `，${d.people} 位访客`}` })), days.length > 40, '每天的浏览量，具体数字见下表', [short(days[0]), short(days[last])]),
@@ -123,7 +123,7 @@ export const createPage = (host, { title = () => '' } = {}) => {
 
 export default (host, options) => visitsPlugin({
   blocks: [
-    { id: 'all', path: '/visits', title: '访问统计', component: createPage(host, options), fits: ['page'] },
+    { id: 'all', path: '/visits', title: '访问统计', component: createPage(host, options), perm: 'visits:read', fits: ['page'] },
     { id: 'week', title: '访问统计', component: createWeek(host), fits: ['home', 'side', 'dialog'], at: ['home'], perm: 'visits:read', order: 60 }
   ]
 })
