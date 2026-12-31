@@ -5,13 +5,34 @@ export const visitsPlugin = ({ blocks = [] } = {}) => definePlugin({ name: 'visi
 
 // 用 Vue 的站点把 reactive 传进来，s 变了页面就跟着变。host.api 见协议第 10 节
 export const createVisits = ({ api }, { reactive = x => x } = {}) => {
-  const s = reactive({ range: 30, box: null })
+  // rest 是总榜后面接着列出来的，one 是点开的那一页，days 还没取到时是空的
+  const s = reactive({ range: 30, box: null, rest: [], more: true, one: null })
   const load = async () => {
     const days = s.range, got = await api.get('/visits', { days })
     if (days === s.range) s.box = got
   }
+  const pages = () => { const top = s.box?.pages || []; return [...top, ...s.rest.filter(p => !top.some(t => t.name === p.name))] }
+  const next = async () => {
+    const days = s.range, got = await api.get('/visits/pages', { days, skip: pages().length })
+    if (days !== s.range) return
+    const have = new Set(pages().map(p => p.name))
+    s.rest = [...s.rest, ...got.pages.filter(p => !have.has(p.name))]; s.more = got.more
+  }
+  const open = async path => {
+    if (s.one?.path === path) { s.one = null; return }
+    const days = s.range, mine = () => s.one?.path === path && days === s.range
+    s.one = { path, days: null }
+    try { const got = await api.get('/visits/page', { path, days }); if (mine()) s.one = { path, days: got.days } } catch (e) { if (mine()) s.one = null; throw e }
+  }
   const sum = key => (s.box?.days || []).reduce((n, d) => n + d[key], 0)
-  return { s, load, sum, pick(days) { s.range = days; return load() } }
+  return { s, load, sum, pages, next, open, pick(days) { Object.assign(s, { range: days, rest: [], more: true, one: null }); return load() } }
+}
+
+/** 比前面同样长的一段多还是少，是百分之几。前面没有完整的数，或者是 0，就不比 */
+export const change = (now, was) => {
+  if (!was) return ''
+  const n = Math.round((now - was) / was * 100)
+  return n ? `较上一时段${n > 0 ? '增加' : '减少'} ${Math.abs(n)}%` : '与上一时段持平'
 }
 
 /** 坐标顶上那一格，凑成好念的数。人少时也留出空，来一个人不会顶到天上 */
