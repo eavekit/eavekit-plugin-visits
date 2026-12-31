@@ -168,7 +168,7 @@ def test_missing_log_is_reported(run, kit, site):
     run.path.unlink()
     with site.session() as db:
         kit.plugins[0].follow(db)
-        assert "读不到" in kit.plugins[0].checks(db)["visits log"]
+        assert "无法读取" in kit.plugins[0].checks(db)["visits log"]
 
 
 def test_sweep(run, site):
