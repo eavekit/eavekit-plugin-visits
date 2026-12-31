@@ -47,6 +47,7 @@
 [data-plugin="visits"] .days i { position: relative; flex: 1; min-width: 0 }
 [data-plugin="visits"] .days i::before { content: ""; position: absolute; bottom: 0; left: 50%; width: min(100% - 2px, 28px); transform: translateX(-50%); height: calc(var(--views) * 100%); background: linear-gradient(to top, var(--bar) calc(var(--share) * 100%), var(--pale) 0); -webkit-mask: repeating-linear-gradient(to top, #000 0 6px, transparent 6px 8px); mask: repeating-linear-gradient(to top, #000 0 6px, transparent 6px 8px) }
 [data-plugin="visits"] .thin i::before { width: calc(100% - 1px); -webkit-mask: none; mask: none }
+[data-plugin="visits"] .dense i::before { width: 100% }
 [data-plugin="visits"] .days i.on { background: linear-gradient(color-mix(in srgb, var(--light) 50%, transparent), color-mix(in srgb, var(--light) 10%, transparent)) }
 [data-plugin="visits"] .days i.on::after { content: ""; position: absolute; bottom: 100%; left: 0; width: 100%; height: 6px; background: var(--light) }
 [data-plugin="visits"] .ends { display: flex; justify-content: space-between; margin: 6px 0 0; font-size: .8em; color: var(--quiet); font-variant-numeric: tabular-nums }
@@ -64,6 +65,19 @@
 [data-plugin="visits"] ol span { min-width: 0; overflow-wrap: anywhere; line-height: 1.4 }
 [data-plugin="visits"] :is(ol b, table) { font-variant-numeric: tabular-nums }
 [data-plugin="visits"] a { color: inherit; text-underline-offset: 4px }
+[data-plugin="visits"] ol li.page { padding: 0 12px 0 0 }
+[data-plugin="visits"] ol li.page > button { flex: 1; min-width: 0; padding: 4px 12px; text-align: left; white-space: normal; overflow-wrap: anywhere; line-height: 1.4; background: none; border: 0; text-decoration: underline; text-decoration-color: var(--edge); text-underline-offset: 4px }
+[data-plugin="visits"] ol li.page > button:hover { text-decoration-color: currentColor }
+[data-plugin="visits"] ol li.open { flex-wrap: wrap; border: 1px solid var(--edge) }
+[data-plugin="visits"] ol li.open::before { inset: 0 auto auto 0; height: 44px }
+[data-plugin="visits"] .one { flex: 0 0 100%; box-sizing: border-box; padding: 8px 0 4px 12px }
+[data-plugin="visits"] .one :is(p) { margin: 6px 0 0 }
+[data-plugin="visits"] .mini .days { height: 72px; cursor: default }
+[data-plugin="visits"] .scroll { max-height: 220px; overflow-y: auto; margin-top: 8px }
+[data-plugin="visits"] .visit a { display: inline-flex; align-items: center; min-height: 44px }
+[data-plugin="visits"] .board + .none { margin-top: 12px }
+[data-plugin="visits"] .since { margin: 28px 0 0 }
+[data-plugin="visits"] .tops .acts { margin-top: 8px }
 [data-plugin="visits"] .tops details { margin-top: 6px }
 [data-plugin="visits"] .empty { display: grid; justify-items: center; gap: 14px; padding: 28px 0; text-align: center; color: var(--quiet) }
 [data-plugin="visits"] .empty svg { width: 120px; fill: var(--ink, currentColor); shape-rendering: crispEdges }

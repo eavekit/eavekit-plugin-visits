@@ -2,13 +2,14 @@ from eavekit import sql
 from sqlalchemy import BigInteger, Column, Integer, MetaData, String, Table, delete, text
 
 meta = MetaData()
-# 每天的数。kind：all 总次数，people 多少人，page 每一页，from 从哪个网站来，bot 爬虫
+# 每天的数。kind：all 总次数，people 多少人，page 每一页，reader 每一页多少人，from 从哪个网站来，bot 爬虫，
+# device、browser、system 用什么看，hour 几点，lost、lost_in、lost_out 404 地址（没写从哪来、从自己网站、从别的网站），extra 自定义统计地址
 count = Table(
     "visits_count", meta,
     Column("day", String(10), primary_key=True), Column("kind", String(10), primary_key=True), Column("name", String(300), primary_key=True),
     Column("number", Integer, nullable=False),
 )
-# 今天和昨天谁来过，只用来不重复地数人。存的是当天的标记，过后就删
+# 今天和昨天谁来过、看过哪页，只用来不重复地数人。存的是当天的标记，过后就删
 seen = Table("visits_seen", meta, Column("day", String(10), primary_key=True), Column("tag", String(64), primary_key=True))
 # 每天一个随机值，标记靠它算。和当天的标记一起删，删了以后谁也算不回去
 salt = Table("visits_salt", meta, Column("day", String(10), primary_key=True), Column("value", String(64), nullable=False))
