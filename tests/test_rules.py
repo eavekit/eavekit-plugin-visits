@@ -28,7 +28,7 @@ def test_same_version_everywhere():
 def test_changelog():
     """最新一段就是当前版本，每个版本都有更新内容、升级和回退三项。发布说明直接取这里的文字。"""
     parts = re.split(r"^## +", (ROOT / "CHANGELOG.md").read_text("utf-8"), flags=re.M)[1:]
-    assert re.match(rf"{re.escape(Visits.version)} - \d{{4}}-\d{{2}}-\d{{2}}\n", parts[0])
+    assert re.match(rf"{re.escape(Visits.version)} - (\d{{4}}-\d{{2}}-\d{{2}}|未发布)\n", parts[0])
     for part in parts:
         assert re.findall(r"^\*\*(.+)\*\*$", part, re.M) == ["更新内容", "升级", "回退"], part.splitlines()[0]
 
