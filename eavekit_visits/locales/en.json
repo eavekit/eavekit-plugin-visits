@@ -1,0 +1,20 @@
+{
+  "plugin.title": "Site Analytics",
+  "perm.read": "View site analytics",
+  "set.log": "Access log",
+  "set.log.help": "The website's access log, in nginx combined format. Leave empty to turn this off",
+  "set.sites": "Website addresses",
+  "set.sites.help": "Separate them with commas. Visits coming from these addresses aren't counted as referrers",
+  "set.hours": "Time zone",
+  "set.hours.help": "Offset from UTC in hours. Decides where each day starts",
+  "hours": "hours",
+  "set.days": "Days to keep data",
+  "days": "days",
+  "set.extra": "Custom addresses to count",
+  "set.extra.help": "Write each as address=name and separate them with commas. Use * in an address to match any text, for example /files/*.zip=Download *. Matches are listed separately and aren't counted as page views",
+  "set.owner": "Owner mark",
+  "set.owner.help": "Log lines whose last column equals this value aren't counted. Set this up on the web server first. Leave empty to turn this off",
+  "task.follow": "Read the access log",
+  "task.sweep": "Clean up old data",
+  "unread": "Couldn't read the website's access log: {why}"
+}

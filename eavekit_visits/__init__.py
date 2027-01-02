@@ -7,6 +7,7 @@ from eavekit import Migration, Permission, Plugin, Setting, Task
 from fastapi import APIRouter, Query
 
 from . import reader, service, store
+from .text import T
 
 log = logging.getLogger("eavekit.visits")
 
@@ -20,16 +21,16 @@ class Visits(Plugin):
     project = "eavekit/eavekit-plugin-visits"
     metadata = store.meta
     migrations = (Migration("keep_out_of_backups", store.keep_out_of_backups, new_site=True),)
-    permissions = (Permission("visits:read", "查看访问统计", "访问统计"),)
+    permissions = (Permission("visits:read", T("perm.read"), T("plugin.title")),)
     settings = (
-        Setting("visits_log", "访问日志", "", "网站访问日志，nginx combined 格式。留空则不读取"),
-        Setting("visits_sites", "网站地址", "", "多个用逗号分隔。来自这些网址的访问不计入来源"),
-        Setting("visits_hours", "时区", 8, "与 UTC 的时差（小时），用于划分每天的统计", unit="小时", least=-12, most=14),
-        Setting("visits_days", "数据保留天数", 365, unit="天", least=1, most=3650),
-        Setting("visits_extra", "自定义统计地址", "", "写成“地址=名称”，多个用逗号分隔，地址中可用 * 代替一段文字，例如 /files/*.zip=下载 *。命中的按次数单独列出，不计入浏览量"),
-        Setting("visits_owner", "站长标记", "", "日志每行最后一栏等于此值时不计入统计，需先在网站服务器上配置。留空则不使用"),
+        Setting("visits_log", T("set.log"), "", T("set.log.help")),
+        Setting("visits_sites", T("set.sites"), "", T("set.sites.help")),
+        Setting("visits_hours", T("set.hours"), 8, T("set.hours.help"), unit=T("hours"), least=-12, most=14),
+        Setting("visits_days", T("set.days"), 365, unit=T("days"), least=1, most=3650),
+        Setting("visits_extra", T("set.extra"), "", T("set.extra.help")),
+        Setting("visits_owner", T("set.owner"), "", T("set.owner.help")),
     )
-    tasks = (Task("读取访问日志", "follow", 5), Task("清理旧的统计", "sweep", 720))
+    tasks = (Task("读取访问日志", "follow", 5, title=T("task.follow")), Task("清理旧的统计", "sweep", 720, title=T("task.sweep")))
     slots = {"monitor.checks": "checks"}
 
     def setup(self, kit):
@@ -57,7 +58,7 @@ class Visits(Plugin):
                     break
         except OSError as e:
             db.rollback()
-            self.wrong = f"无法读取网站访问日志：{type(e).__name__}"
+            self.wrong = T("unread", why=type(e).__name__)
             log.warning("%s", self.wrong)
 
     def owner(self) -> str:
