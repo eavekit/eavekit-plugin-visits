@@ -1,0 +1,20 @@
+{
+  "plugin.title": "访问统计",
+  "perm.read": "查看访问统计",
+  "set.log": "访问日志",
+  "set.log.help": "网站访问日志，nginx combined 格式。留空则不读取",
+  "set.sites": "网站地址",
+  "set.sites.help": "多个用逗号分隔。来自这些网址的访问不计入来源",
+  "set.hours": "时区",
+  "set.hours.help": "与 UTC 的时差（小时），用于划分每天的统计",
+  "hours": "小时",
+  "set.days": "数据保留天数",
+  "days": "天",
+  "set.extra": "自定义统计地址",
+  "set.extra.help": "写成“地址=名称”，多个用逗号分隔，地址中可用 * 代替一段文字，例如 /files/*.zip=下载 *。命中的按次数单独列出，不计入浏览量",
+  "set.owner": "站长标记",
+  "set.owner.help": "日志每行最后一栏等于此值时不计入统计，需先在网站服务器上配置。留空则不使用",
+  "task.follow": "读取访问日志",
+  "task.sweep": "清理旧的统计",
+  "unread": "无法读取网站访问日志：{why}"
+}

@@ -1,5 +1,6 @@
 // 访问统计的前端：只有逻辑，页面由站点写。界面上的几块由站点传进来
 import { definePlugin } from 'eavekit-web'
+import { words } from './text.js'
 
 export const visitsPlugin = ({ blocks = [] } = {}) => definePlugin({ name: 'visits', protocol: '0.1', blocks })
 
@@ -28,11 +29,11 @@ export const createVisits = ({ api }, { reactive = x => x } = {}) => {
   return { s, load, sum, pages, next, open, pick(days) { Object.assign(s, { range: days, rest: [], more: true, one: null }); return load() } }
 }
 
-/** 比前面同样长的一段多还是少，是百分之几。前面没有完整的数，或者是 0，就不比 */
-export const change = (now, was) => {
+/** 比前面同样长的一段多还是少，是百分之几。前面没有完整的数，或者是 0，就不比。host 用来看现在是哪种语言，不给就是中文 */
+export const change = (now, was, host = {}) => {
   if (!was) return ''
-  const n = Math.round((now - was) / was * 100)
-  return n ? `较上一时段${n > 0 ? '增加' : '减少'} ${Math.abs(n)}%` : '与上一时段持平'
+  const n = Math.round((now - was) / was * 100), t = words(host)
+  return !n ? t('change.same') : n > 0 ? t('change.more', { n }) : t('change.less', { n: -n })
 }
 
 /** 坐标顶上那一格，凑成好念的数。人少时也留出空，来一个人不会顶到天上 */

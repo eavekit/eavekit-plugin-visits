@@ -1,10 +1,16 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { readdirSync } from 'node:fs'
 import { register } from 'node:module'
 import { test } from 'node:test'
 
 // 检查时不装 eavekit-web，给最小的替身。认不认得由框架那边拿真的再查一遍
 const stub = 'data:text/javascript,' + encodeURIComponent('export const definePlugin = x => x')
-register('data:text/javascript,' + encodeURIComponent(`export const resolve = (name, at, next) => name === 'eavekit-web' ? { url: ${JSON.stringify(stub)}, shortCircuit: true } : next(name, at)`))
+// 取文字的那份用 vendor 里真的
+const vendor = new URL('../vendor/', import.meta.url), file = readdirSync(vendor).filter(x => x.startsWith('eavekit-web-')).sort().at(-1)
+const i18n = 'data:text/javascript,' + encodeURIComponent(execFileSync('tar', ['-xzOf', file, 'package/i18n.js'], { cwd: vendor, encoding: 'utf8' }))
+const fake = JSON.stringify({ 'eavekit-web': stub, 'eavekit-web/i18n.js': i18n })
+register('data:text/javascript,' + encodeURIComponent(`const fake = ${fake}; export const resolve = (name, at, next) => fake[name] ? { url: fake[name], shortCircuit: true } : next(name, at)`))
 const { change, createVisits, roof, shown, visitsPlugin } = await import('./index.js')
 
 test('报名字、版本和菜单', () => {
@@ -44,7 +50,7 @@ test('总榜接着往后列，重复的不列两遍', async () => {
   assert.deepEqual([v.pages().length, v.s.more], [2, true])
 })
 test('和上一段比，没有完整的数就不比', () => {
-  assert.deepEqual([change(150, 100), change(50, 100), change(100, 100), change(5, 0), change(5, undefined)], ['较上一时段增加 50%', '较上一时段减少 50%', '与上一时段持平', '', ''])
+  assert.deepEqual([change(150, 100), change(50, 100), change(100, 100), change(5, 0), change(5, undefined), change(150, 100, { lang: 'en' })], ['较上一时段增加 50%', '较上一时段减少 50%', '与上一时段持平', '', '', 'Up 50% from the previous period'])
 })
 test('坐标顶上凑成好念的数，一两个人不会顶到天上', () => {
   assert.deepEqual([0, 1, 4, 5, 11, 58, 60, 61, 301, 13398].map(n => roof(n)), [4, 4, 4, 6, 20, 60, 60, 100, 400, 20000])

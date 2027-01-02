@@ -348,3 +348,11 @@ def test_owner_is_left_out(run, site):
     for told in ("-", '"-"', "", "  "):
         site.stored["visits_owner"] = told
         assert run(line())["days"][0]["views"] == (got := {"days": [{"views": got["days"][0]["views"] + 1}]})["days"][0]["views"]
+
+
+def test_in_english(run, kit, site):
+    """日志和存的是中文，英文的人看到英文。"""
+    run.path.unlink()
+    with site.session() as db:
+        kit.plugins[0].follow(db)
+        assert kit.plugins[0].checks(db)["visits log"].to("en").startswith("Couldn't read the website's access log")

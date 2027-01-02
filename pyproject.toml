@@ -6,7 +6,7 @@ readme = "README.md"
 requires-python = ">=3.12"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
-dependencies = ["eavekit>=0.1.25,<0.2"]
+dependencies = ["eavekit>=0.1.32,<0.2"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "httpx>=0.27", "psycopg[binary]>=3.2", "pymysql[rsa]>=1.1"]
@@ -19,10 +19,10 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-packages = ["eavekit_visits"]
+packages = ["eavekit_visits", "eavekit_visits.locales"]
 
 [tool.setuptools.package-data]
-eavekit_visits = ["icon.svg", "shots/*"]
+eavekit_visits = ["locales/*.json", "icon.svg", "shots/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

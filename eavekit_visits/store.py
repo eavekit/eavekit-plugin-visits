@@ -27,4 +27,4 @@ def keep_out_of_backups(db) -> None:
             db.execute(text(f"ALTER TABLE {table.name} SET UNLOGGED"))
     elif sql.is_mysql(db):
         for table in (seen, salt):
-            db.execute(text(f"ALTER TABLE {table.name} COMMENT = '不进备份'"))
+            db.execute(text(f"ALTER TABLE {table.name} COMMENT = '不进备份'"))  # i18n: 备份插件认这几个字
